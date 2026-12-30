@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Astra Calc — M3 + Liquid Glass</title>
+<style>
+  :root {
+    --m3-primary: #6750A4;
+    --m3-on-primary: #FFFFFF;
+    --m3-surface: #FEF7FF;
+    --m3-on-surface: #1D1B20;
+    --m3-surface-variant: #E7E0EC;
+    --m3-on-surface-variant: #49454F;
+    --calc-alpha: 0.35;
+    --blur: 18px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    touch-action: manipulation;
+    background: #111;
+  }
+
+  #bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background: linear-gradient(135deg, #667eea, #764ba2, #f093fb);
+    background-size: cover;
+  }
+
+  .app {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+  }
+
+  /* ===== ПРЫГАЮЩИЕ ФОТО ===== */
+  .jumpers {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 1;
+  }
+  .jumper {
+    position: absolute;
+    bottom: -20px;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 2px solid rgba(255,255,255,.6);
+    box-shadow: 0 4px 12px rgba(0,0,0,.4);
+    animation: jump var(--dur, 1.6s) cubic-bezier(.3,.7,.4,1) infinite;
+    animation-delay: var(--delay, 0s);
+  }
+  .jumper img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  @keyframes jump {
+    0%, 100% { transform: translateY(0) scaleY(1); }
+    20% { transform: translateY(-24vh) scaleY(1.06); }
+    40% { transform: translateY(0) scaleY(0.92); }
+    55% { transform: translateY(-12vh) scaleY(1.04); }
+    70% { transform: translateY(0) scaleY(0.95); }
+    82% { transform: translateY(-5vh); }
+  }
+
+  /* ===== КАЛЬКУЛЯТОР ===== */
+  .calculator {
+    position: relative;
+    width: min(300px, 86vw);
+    padding: 12px;
+    border-radius: 24px;
+    background: rgba(255,255,255,.22);
+    backdrop-filter: blur(var(--blur)) saturate(150%);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(150%);
+    box-shadow:
+      0 8px 28px rgba(0,0,0,.28),
+      inset 0 1px 0 rgba(255,255,255,.5),
+      inset 0 -1px 0 rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.35);
+    transition: border-radius .3s ease;
+    overflow: hidden;
+  }
+  .calculator::before {
+    content: "";
+    position: absolute;
+    top: -40%; left: -20%;
+    width: 80%; height: 80%;
+    background: radial-gradient(circle, rgba(255,255,255,.35), transparent 60%);
+    filter: blur(10px);
+    pointer-events: none;
+  }
+
+  .display {
+    position: relative;
+    z-index: 1;
+    padding: 14px 10px 8px;
+    text-align: right;
+    min-height: 74px;
+  }
+  .display .history {
+    font-size: 12px;
+    color: var(--m3-on-surface-variant);
+    min-height: 14px;
+    opacity: .8;
+  }
+  .display .value {
+    font-size: 34px;
+    font-weight: 500;
+    color: var(--m3-on-surface);
+    letter-spacing: -0.5px;
+    word-break: break-all;
+    line-height: 1.1;
+  }
+
+  .keys {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .btn {
+    position: relative;
+    border: none;
+    height: 50px;
+    border-radius: 16px;
+    font-size: 18px;
+    font-weight: 500;
+    cursor: pointer;
+    color: var(--m3-on-surface);
+    background: rgba(255,255,255,.32);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    box-shadow: 0 2px 5px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.5);
+    transition: transform .12s ease, background .2s ease;
+    overflow: hidden;
+    user-select: none;
+  }
+  .btn:active { transform: scale(0.94); }
+  .btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at var(--rx,50%) var(--ry,50%), rgba(255,255,255,.55) 0%, transparent 60%);
+    opacity: 0;
+    transition: opacity .3s;
+    pointer-events: none;
+  }
+  .btn:active::after { opacity: 1; }
+
+  .btn.operator { background: rgba(103,80,164,.85); color: #fff; }
+  .btn.equal { background: #6750A4; color: #fff; box-shadow: 0 4px 12px rgba(103,80,164,.45); }
+  .btn.clear { background: rgba(255,107,107,.85); color: #fff; }
+  .btn.span-2 { grid-column: span 2; }
+
+  .btn-round { border-radius: 999px; }
+  .btn-squircle { border-radius: 16px; }
+  .btn-sharp { border-radius: 6px; }
+  .btn-square { border-radius: 0; }
+
+  .shape-round { border-radius: 24px; }
+  .shape-squircle { border-radius: 40px; }
+  .shape-pill { border-radius: 999px; }
+  .shape-sharp { border-radius: 6px; }
+
+  /* ===== ПАНЕЛЬ КАСТОМА ===== */
+  .fab {
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    z-index: 10;
+    width: 50px; height: 50px;
+    border-radius: 18px;
+    border: none;
+    background: #6750A4;
+    color: #fff;
+    font-size: 22px;
+    box-shadow: 0 6px 16px rgba(0,0,0,.35);
+    cursor: pointer;
+    transition: transform .2s;
+  }
+  .fab:active { transform: scale(0.92) rotate(30deg); }
+
+  .panel {
+    position: fixed;
+    z-index: 11;
+    bottom: 76px;
+    right: 16px;
+    width: min(300px, 88vw);
+    max-height: 68vh;
+    overflow-y: auto;
+    padding: 14px;
+    border-radius: 22px;
+    background: rgba(254,247,255,.82);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    border: 1px solid rgba(255,255,255,.4);
+    box-shadow: 0 12px 36px rgba(0,0,0,.35);
+    color: #1D1B20;
+    transform: translateY(20px) scale(.96);
+    opacity: 0;
+    pointer-events: none;
+    transition: all .3s cubic-bezier(.2,.8,.2,1);
+  }
+  .panel.open { transform: translateY(0) scale(1); opacity: 1; pointer-events: auto; }
+  .panel h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 8px 0;
+    font-size: 12px;
+  }
+  .row label { opacity: .85; }
+  .row input[type="color"] {
+    width: 38px; height: 28px;
+    border: none; border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+  }
+  .row input[type="range"] { flex: 1; accent-color: #6750A4; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
+  .chip {
+    padding: 5px 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(0,0,0,.12);
+    background: rgba(255,255,255,.45);
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .chip.active { background: #6750A4; color: #fff; border-color: transparent; }
+  .bg-presets { display: flex; gap: 6px; margin-top: 5px; }
+  .bg-swatch {
+    width: 30px; height: 30px;
+    border-radius: 9px;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: transform .15s;
+  }
+  .bg-swatch:active { transform: scale(0.9); }
+  .bg-swatch.active { border-color: #6750A4; }
+
+  .dark {
+    --m3-on-surface: #E6E1E5;
+    --m3-on-surface-variant: #CAC4D0;
+    --m3-surface-variant: #2B2930;
+  }
+  .dark .calculator { background: rgba(28,27,31,.45); }
+  .dark .btn { background: rgba(255,255,255,.12); color: #E6E1E5; }
+
+  /* ===== ПОПАП NEVER SETTLE ===== */
+  .settle-popup {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) scale(0.3) rotate(-8deg);
+    z-index: 100;
+    padding: 18px 30px;
+    border-radius: 28px;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: lowercase;
+    color: #fff;
+    background: rgba(255,255,255,.18);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(255,255,255,.55);
+    box-shadow:
+      0 12px 40px rgba(0,0,0,.4),
+      inset 0 1px 0 rgba(255,255,255,.7),
+      0 0 40px rgba(255,255,255,.25);
+    text-shadow: 0 2px 12px rgba(0,0,0,.5);
+    opacity: 0;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .settle-popup.show {
+    animation: settlePop 1.8s cubic-bezier(.2,1.2,.3,1) forwards;
+  }
+  @keyframes settlePop {
+    0%   { opacity: 0; transform: translate(-50%,-50%) scale(0.3) rotate(-8deg); }
+    15%  { opacity: 1; transform: translate(-50%,-50%) scale(1.15) rotate(3deg); }
+    30%  { transform: translate(-50%,-50%) scale(0.95) rotate(-2deg); }
+    45%  { transform: translate(-50%,-50%) scale(1.05) rotate(1deg); }
+    60%  { transform: translate(-50%,-50%) scale(1) rotate(0deg); opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%,-60%) scale(1.1); }
+  }
+</style>
+</head>
+<body>
+
+<div id="bg"></div>
+<div class="jumpers" id="jumpers"></div>
+
+<div class="app">
+  <div class="calculator shape-round" id="calc">
+    <div class="display">
+      <div class="history" id="history"></div>
+      <div class="value" id="value">0</div>
+    </div>
+    <div class="keys" id="keys"></div>
+  </div>
+</div>
+
+<button class="fab" id="fab" aria-label="Настройки">⚙</button>
+
+<div class="panel" id="panel">
+  <h3>🎨 Кастомизация</h3>
+
+  <div class="row"><label>Цвет кнопок-операторов</label><input type="color" id="opColor" value="#6750A4"></div>
+  <div class="row"><label>Прозрачность</label><input type="range" id="alpha" min="0.1" max="0.9" step="0.05" value="0.35"></div>
+  <div class="row"><label>Размытие</label><input type="range" id="blur" min="0" max="30" step="1" value="18"></div>
+
+  <div class="row"><label>Форма калькулятора</label></div>
+  <div class="chips" id="calcShapes">
+    <span class="chip active" data-shape="shape-round">Round</span>
+    <span class="chip" data-shape="shape-squircle">Squircle</span>
+    <span class="chip" data-shape="shape-pill">Pill</span>
+    <span class="chip" data-shape="shape-sharp">Sharp</span>
+  </div>
+
+  <div class="row"><label>Форма кнопок</label></div>
+  <div class="chips" id="btnShapes">
+    <span class="chip active" data-shape="btn-squircle">Squircle</span>
+    <span class="chip" data-shape="btn-round">Round</span>
+    <span class="chip" data-shape="btn-sharp">Sharp</span>
+    <span class="chip" data-shape="btn-square">Square</span>
+  </div>
+
+  <div class="row"><label>Обои (пресеты)</label></div>
+  <div class="bg-presets" id="bgPresets">
+    <div class="bg-swatch active" data-bg="linear-gradient(135deg,#667eea,#764ba2,#f093fb)"></div>
+    <div class="bg-swatch" data-bg="linear-gradient(135deg,#0f2027,#203a43,#2c5364)"></div>
+    <div class="bg-swatch" data-bg="linear-gradient(135deg,#ff9a9e,#fad0c4)"></div>
+    <div class="bg-swatch" data-bg="linear-gradient(135deg,#43cea2,#185a9d)"></div>
+    <div class="bg-swatch" data-bg="linear-gradient(135deg,#f7971e,#ffd200)"></div>
+  </div>
+
+  <div class="row">
+    <label>Свои обои</label>
+    <input type="file" id="bgFile" accept="image/*" style="font-size:11px; max-width:130px;">
+  </div>
+
+  <div class="row">
+    <label>Фото для прыжков</label>
+    <input type="file" id="jumperFile" accept="image/*" style="font-size:11px; max-width:130px;">
+  </div>
+
+  <div class="row"><label>Тёмная тема</label><input type="checkbox" id="darkToggle"></div>
+  <div class="row"><label>Прыгающие фото</label><input type="checkbox" id="jumpToggle" checked></div>
+</div>
+
+<div class="settle-popup" id="settlePopup">never settle</div>
+
+<script>
+/* ================= КАЛЬКУЛЯТОР ================= */
+const keys = document.getElementById('keys');
+let expr = '';
+let history = '';
+const valueEl = document.getElementById('value');
+const historyEl = document.getElementById('history');
+const settlePopup = document.getElementById('settlePopup');
+
+function buildKeys() {
+  keys.innerHTML = '';
+  const layout = [
+    ['C','⌫','%','÷'],
+    ['7','8','9','×'],
+    ['4','5','6','−'],
+    ['1','2','3','+'],
+    ['0','.','=','=']
+  ];
+  layout.forEach(row => {
+    row.forEach(k => {
+      const b = document.createElement('button');
+      b.className = 'btn btn-squircle';
+      b.textContent = k;
+      if ('÷×−+'.includes(k)) b.classList.add('operator');
+      if (k === '=') b.classList.add('equal');
+      if (k === 'C') b.classList.add('clear');
+      if (k === '0') b.classList.add('span-2');
+      b.addEventListener('pointerdown', e => {
+        const r = b.getBoundingClientRect();
+        b.style.setProperty('--rx', ((e.clientX - r.left)/r.width*100)+'%');
+        b.style.setProperty('--ry', ((e.clientY - r.top)/r.height*100)+'%');
+      });
+      b.addEventListener('click', () => press(k));
+      keys.appendChild(b);
+    });
+  });
+}
+
+function showSettle() {
+  settlePopup.classList.remove('show');
+  void settlePopup.offsetWidth; // рестарт анимации
+  settlePopup.classList.add('show');
+}
+
+function press(k) {
+  if (k === 'C') { expr = ''; history = ''; }
+  else if (k === '⌫') { expr = expr.slice(0, -1); }
+  else if (k === '=') {
+    // Проверка: 1+ и равно
+    if (expr.trim() === '1+') {
+      showSettle();
+      expr = '';
+      history = '';
+      valueEl.textContent = '0';
+      historyEl.textContent = '';
+      bounceJumpers();
+      return;
+    }
+    try {
+      const toEval = expr.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-');
+      const res = Function('"use strict";return ('+toEval+')')();
+      history = expr + ' =';
+      expr = String(res);
+    } catch { expr = 'Ошибка'; }
+  }
+  else if (k === '%') { expr += '%'; }
+  else { expr += k; }
+  valueEl.textContent = expr || '0';
+  historyEl.textContent = history;
+  bounceJumpers();
+}
+
+/* ================= ПРЫГАЮЩИЕ ФОТО ================= */
+const jumpersEl = document.getElementById('jumpers');
+let jumperImgSrc = null;
+
+function createJumper() {
+  if (!jumperImgSrc) return;
+  const el = document.createElement('div');
+  el.className = 'jumper';
+  const left = Math.random() * 86;
+  const dur = 1.2 + Math.random() * 1.2;
+  const delay = Math.random() * 2;
+  const scale = 0.7 + Math.random() * 0.5;
+  el.style.left = left + '%';
+  el.style.setProperty('--dur', dur + 's');
+  el.style.setProperty('--delay', delay + 's');
+  el.style.transform = `scale(${scale})`;
+  el.innerHTML = `<img src="${jumperImgSrc}" alt="">`;
+  jumpersEl.appendChild(el);
+}
+
+function rebuildJumpers() {
+  jumpersEl.innerHTML = '';
+  if (jumperImgSrc) {
+    for (let i = 0; i < 5; i++) createJumper();
+  }
+}
+
+function bounceJumpers() {
+  document.querySelectorAll('.jumper').forEach(j => {
+    j.style.animationDuration = (0.7 + Math.random()*0.5) + 's';
+    setTimeout(() => {
+      j.style.animationDuration = (1.2 + Math.random()*1.2) + 's';
+    }, 800);
+  });
+}
+
+const defaultPhoto = "data:image/svg+xml;utf8," + encodeURIComponent(`
+<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'>
+  <rect width='100' height='100' fill='#e8c9a8'/>
+  <circle cx='50' cy='42' r='24' fill='#f1d3b5'/>
+  <path d='M26 38 Q50 10 74 38 Q70 20 50 18 Q30 20 26 38' fill='#1b1b1b'/>
+  <rect x='30' y='68' width='40' height='32' rx='10' fill='#111'/>
+  <circle cx='42' cy='44' r='3' fill='#222'/>
+  <circle cx='58' cy='44' r='3' fill='#222'/>
+</svg>`);
+jumperImgSrc = defaultPhoto;
+rebuildJumpers();
+
+/* ================= КАСТОМ ================= */
+const root = document.documentElement;
+const calc = document.getElementById('calc');
+const panel = document.getElementById('panel');
+const fab = document.getElementById('fab');
+const bg = document.getElementById('bg');
+
+fab.addEventListener('click', () => panel.classList.toggle('open'));
+
+document.getElementById('opColor').addEventListener('input', e => {
+  root.style.setProperty('--m3-primary', e.target.value);
+  document.querySelectorAll('.btn.operator, .btn.equal').forEach(b => {
+    b.style.background = e.target.value;
+  });
+});
+document.getElementById('alpha').addEventListener('input', e => {
+  root.style.setProperty('--calc-alpha', e.target.value);
+  calc.style.background = `rgba(255,255,255,${e.target.value})`;
+});
+document.getElementById('blur').addEventListener('input', e => {
+  root.style.setProperty('--blur', e.target.value + 'px');
+});
+
+document.querySelectorAll('#calcShapes .chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('#calcShapes .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    calc.className = 'calculator ' + chip.dataset.shape;
+  });
+});
+
+document.querySelectorAll('#btnShapes .chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('#btnShapes .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    document.querySelectorAll('.btn').forEach(b => {
+      b.classList.remove('btn-round','btn-squircle','btn-sharp','btn-square');
+      b.classList.add(chip.dataset.shape);
+    });
+  });
+});
+
+document.querySelectorAll('.bg-swatch').forEach(sw => {
+  sw.addEventListener('click', () => {
+    document.querySelectorAll('.bg-swatch').forEach(s => s.classList.remove('active'));
+    sw.classList.add('active');
+    bg.style.background = sw.dataset.bg;
+    bg.style.backgroundSize = 'cover';
+  });
+});
+
+document.getElementById('bgFile').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    bg.style.background = `url(${ev.target.result}) center/cover no-repeat`;
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById('jumperFile').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    jumperImgSrc = ev.target.result;
+    rebuildJumpers();
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById('darkToggle').addEventListener('change', e => {
+  document.body.classList.toggle('dark', e.target.checked);
+});
+
+document.getElementById('jumpToggle').addEventListener('change', e => {
+  jumpersEl.style.display = e.target.checked ? 'block' : 'none';
+});
+
+/* init */
+buildKeys();
+</script>
+</body>
+</html>
